@@ -1,0 +1,59 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  api-tests:
+    runs-on: ubuntu-latest
+    services:
+      mongo:
+        image: mongo:7
+        ports: ["27017:27017"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: server
+      - name: Security regression tests
+        run: npm test
+        working-directory: server
+        env:
+          MONGO_URI: mongodb://localhost:27017/postit-test
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: server
+
+  client-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+      - run: npm ci --no-audit --no-fund && npm run build
+        working-directory: client
+
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and smoke-test the compose stack
+        run: |
+          echo "SESSION_SECRET=$(openssl rand -hex 32)" > .env
+          docker compose up -d --build --wait
+          for i in $(seq 1 30); do curl -fsS http://localhost:3000/posts && break; sleep 2; done
+          curl -fsS -o /dev/null -w "%{http_code}\n" http://localhost:3000/
+          docker compose down -v

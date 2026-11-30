@@ -1,15 +1,14 @@
 {
   "name": "post-it",
   "version": "1.0.0",
-  "description": "csci3230u final project",
+  "description": "Post-It API: Express + MongoDB (security-hardened v2)",
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "server": "nodemon server/server.js",
-    "client": "npm run build --prefix ../client",
-    "test": "npm run serve --prefix ../client",
-    "dev": "concurrently \"npm run test\" \"npm run server\"",
-    "deploy": "concurrently \"npm run client\" \"npm run server\""
+    "dev": "nodemon server.js",
+    "build-client": "npm run build --prefix ../client",
+    "test": "node --test test/api.test.js",
+    "deploy": "npm run build-client && npm start"
   },
   "repository": {
     "type": "git",
@@ -22,29 +21,26 @@
   },
   "homepage": "https://github.com/preet-panchal/Post-it#readme",
   "dependencies": {
-    "@fortawesome/fontawesome-svg-core": "^6.1.1",
-    "@fortawesome/free-regular-svg-icons": "^6.1.1",
-    "@fortawesome/free-solid-svg-icons": "^6.1.1",
-    "@fortawesome/vue-fontawesome": "^2.0.6",
-    "bcrypt": "^5.0.1",
     "bcryptjs": "^2.4.3",
-    "body-parser": "^1.19.2",
-    "cookie": "^0.4.2",
-    "cookie-parser": "^1.4.6",
-    "cors": "^2.8.5",
-    "d3": "^7.4.4",
+    "cookie": "^0.7.2",
     "dotenv": "^16.0.0",
     "express": "^4.17.3",
     "express-async-handler": "^1.2.0",
+    "express-rate-limit": "^7.5.1",
     "express-session": "^1.17.2",
+    "helmet": "^7.2.0",
     "mongodb": "^4.4.1",
     "mongoose": "^6.2.10",
-    "passport": "^0.5.2",
-    "passport-local": "^1.0.0",
-    "serve": "^13.0.2"
+    "passport": "^0.7.0",
+    "passport-local": "^1.0.0"
   },
   "devDependencies": {
     "concurrently": "^7.1.0",
-    "nodemon": "^2.0.15"
+    "mongodb-memory-server": "^9.5.0",
+    "nodemon": "^2.0.15",
+    "supertest": "^7.3.2"
+  },
+  "engines": {
+    "node": ">=18"
   }
 }

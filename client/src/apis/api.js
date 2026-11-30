@@ -1,7 +1,9 @@
 import axios from 'axios';
 
 
-const baseURL = 'http://localhost:3000/';
+// Same-origin in production (Express serves the built client). In dev, set
+// VUE_APP_API_URL=http://localhost:3000/ or use the devServer proxy.
+const baseURL = process.env.VUE_APP_API_URL || '/';
 
 
 export const api = {

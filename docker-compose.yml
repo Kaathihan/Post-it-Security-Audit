@@ -1,0 +1,30 @@
+# One-command local stack:  cp .env.example .env  &&  docker compose up --build
+# Then open http://localhost:3000
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      retries: 20
+
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      mongo:
+        condition: service_healthy
+    environment:
+      MONGO_URI: mongodb://mongo:27017/postit
+      SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (32+ characters)}
+      # Local compose serves plain HTTP, so don't mark cookies Secure here.
+      # Behind a TLS proxy in real deployments, set NODE_ENV=production.
+      NODE_ENV: development
+    ports:
+      - "3000:3000"
+
+volumes:
+  mongo-data:

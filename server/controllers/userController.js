@@ -1,136 +1,79 @@
 const asyncHandler = require('express-async-handler');
-const Users = require('../model/users.js');
-const bcrypt = require("bcryptjs");
+const mongoose = require('mongoose');
 const passport = require('passport');
-const session = require('express-session');
 const cookie = require('cookie');
+const Users = require('../model/users.js');
 
-// @desc    Get users
-// @route   GET /users
-// @access  Private
+const NAME = /^[A-Za-z][A-Za-z' -]{0,49}$/;
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[A-Za-z]{2,}$/;
+
+// Public fields only: never send password hashes or emails to other users
+const PUBLIC_FIELDS = 'firstName lastName userName posts followers';
+
 const getUsers = asyncHandler(async (req, res) => {
-  const users = await Users.find();
-  res.status(200).json(users);
+  res.status(200).json(await Users.find({}, PUBLIC_FIELDS));
 });
 
 const getUserById = asyncHandler(async (req, res) => {
-  const user = await Users.find({"_id": req.params.id});
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid user id' });
+  const own = req.user && String(req.user.userId) === String(req.params.id);
+  // The owner also gets their own email and date of birth for the profile page
+  const fields = own ? `${PUBLIC_FIELDS} email dateOfBirth` : PUBLIC_FIELDS;
+  const user = await Users.find({ _id: req.params.id }, fields);
   res.status(200).json(user);
 });
 
-// @desc    create user
-// @route   POST /users
-// @access  Private
 const createUser = asyncHandler(async (req, res) => {
-
-  if (!req.body.firstName || !req.body.firstName.match(/^[A-z]+$/)) {
-    res.status(401).json({ error: "Invalid First Name" });
-  } else if (!req.body.lastName || !req.body.lastName.match(/^[A-z]+$/)) {
-    res.status(401).json({ error: "Invalid Last Name" });
-  } else if (!req.body.email || !req.body.email.match(/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/)) {
-    res.status(401).json({ error: "Invalid email" });
-  } else if (!req.body.password || req.body.password.length < 8) {
-    res.status(401).json({ error: "Invalid password" });
-  } else {
-    const user = await Users.create({
-      firstName: req.body.firstName,
-      lastName: req.body.lastName,
-      userName: req.body.userName,
-      dateOfBirth: req.body.dateOfBirth,
-      email: req.body.email,
-      password: req.body.password,
-      posts: [
-  /*         {
-              postid: ObjectId,
-          } */
-      ],
-      followers: 0
-    });
-  
-    res.status(200).json(user);
+  const { firstName, lastName, userName, dateOfBirth, email, password } = req.body;
+  if (typeof firstName !== 'string' || !NAME.test(firstName)) return res.status(400).json({ error: 'Invalid First Name' });
+  if (typeof lastName !== 'string' || !NAME.test(lastName)) return res.status(400).json({ error: 'Invalid Last Name' });
+  if (typeof email !== 'string' || !EMAIL.test(email)) return res.status(400).json({ error: 'Invalid email' });
+  if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
+    return res.status(400).json({ error: 'Password must be 8 to 128 characters' });
   }
-})
+  if (await Users.exists({ email: email.toLowerCase() })) {
+    return res.status(409).json({ error: 'That email is already registered' });
+  }
+  const user = await Users.create({
+    firstName, lastName,
+    userName: typeof userName === 'string' ? userName.slice(0, 50) : undefined,
+    dateOfBirth: typeof dateOfBirth === 'string' ? dateOfBirth.slice(0, 20) : undefined,
+    email: email.toLowerCase(),
+    password,
+    posts: [],
+    followers: 0,
+  });
+  res.status(201).json({ _id: user._id, firstName: user.firstName, lastName: user.lastName });
+});
 
-
-// @desc    Login user
-// @route   POST /users
-// @access  Private
-const loginUser = asyncHandler(async (req, res, next) => {
-
-/*   let email = req.body.email;
-  let password = req.body.password;
-  // retrieve user from the database
-  Users.findOne({email: email}, function(err, user){
-      if (err) return res.status(500).end(err);
-      if (!user) return res.status(401).json({ error: "Invalid user" });
-      bcrypt.compare(password, user.password, function(err, valid) {
-         if (err) return res.status(500).end(err);
-         if (!valid) return res.status(401).json({ error: "Invalid password" });
-         // start a session
-         req.session.email = email;
-         res.setHeader('Set-Cookie', cookie.serialize('userid', user._id, {
-              //secure: true,
-              sameSite: true,
-              path : '/', 
-              maxAge: 60 * 60 * 24 * 7 // 1 week in number of seconds
-         }));
-         return res.json(email);
+const loginUser = (req, res, next) => {
+  passport.authenticate('local', (err, user) => {
+    if (err) return next(err);
+    // Same message for unknown email and wrong password, so accounts can't be enumerated
+    if (!user) return res.status(401).json({ error: 'Email or password is incorrect' });
+    req.session.regenerate((regenErr) => { // new session id on login: no session fixation
+      if (regenErr) return next(regenErr);
+      req.login(user, (loginErr) => {
+        if (loginErr) return next(loginErr);
+        // Readable hint so the Vue client knows who is logged in; not used for authorization
+        res.setHeader('Set-Cookie', cookie.serialize('userid', String(user._id), {
+          sameSite: 'lax', path: '/', secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 24 * 7,
+        }));
+        res.status(200).send(String(user._id));
       });
-  }); */
-
-
-
-
-
-  passport.authenticate("local", (err, user, info) => {
-    if (err) throw err;
-    if (!user) {
-      res.status(401).json({ error: info.message });
-    }
-    else {
-      req.session.email = req.body.email;
-      res.setHeader('Set-Cookie', cookie.serialize('userid', user._id, {
-          //secure: true,
-          sameSite: true,
-          path : '/', 
-          maxAge: 60 * 60 * 24 * 7 // 1 week in number of seconds
-      }));
-      req.login(user, (err) => {
-        if (err) throw err;
-        res.status(200).send(req.session.passport.user);
-        //console.log(req.session);
-      });
-    }
+    });
   })(req, res, next);
+};
 
-/*   const user = await Users.findOne({ email: req.body.email });
-  if (user) {
-    // check user password with hashed password stored in the database
-    const validPassword = await bcrypt.compare(req.body.password, user.password);
-    if (validPassword) {
-      res.status(200).json(user);
-    } else {
-      res.status(400).json({ error: "Invalid Password" });
-    }
-  } else {
-    res.status(401).json({ error: "User does not exist" });
-  } */
-});
+const logoutUser = (req, res, next) => {
+  req.logout((err) => {
+    if (err) return next(err);
+    req.session.destroy(() => {
+      res.clearCookie('postit.sid');
+      res.setHeader('Set-Cookie', cookie.serialize('userid', '', { path: '/', maxAge: 0 }));
+      res.redirect('/login');
+    });
+  });
+};
 
-
-const logoutUser = asyncHandler(async (req, res) => {
-  req.session.destroy();
-  res.setHeader('Set-Cookie', cookie.serialize('userid', '', {
-        path : '/', 
-        maxAge: 60 * 60 * 24 * 7 // 1 week in number of seconds
-  }));
-  return res.redirect("/login");
-});
-
-module.exports = {
-  getUsers,
-  getUserById,
-  createUser,
-  loginUser,
-  logoutUser
-}
+module.exports = { getUsers, getUserById, createUser, loginUser, logoutUser };

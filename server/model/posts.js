@@ -16,8 +16,11 @@ const postSchema = Schema({
         required: true,
         type: String
     },
-    upvotes: Number,
-    downvotes: Number,
+    upvotes: { type: Number, default: 0 },
+    downvotes: { type: Number, default: 0 },
+    // Who voted, so each user counts once. Not sent to clients.
+    upvoters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Users' }],
+    downvoters: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Users' }],
     author: {
         required: true,
         type: String

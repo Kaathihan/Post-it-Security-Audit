@@ -2,8 +2,28 @@
 
 ![post-it-branding (3)](https://github.com/user-attachments/assets/bcfa04be-c143-4fdb-bfd9-0ebc832b0390)
 
+[![ci](https://github.com/Kaathihan/Web-App-Development/actions/workflows/ci.yml/badge.svg)](https://github.com/Kaathihan/Web-App-Development/actions/workflows/ci.yml)
+
 ## Description
-The Post-It Web Application is a social media platform inspired by popular sites like Twitter and Reddit. It allows users to freely express their thoughts and share stories with others. Developed as part of the Web App Development course at Ontario Tech University, this project showcases skills in full-stack development using the MEVN stack (MongoDB, Express, Vue, Node).
+The Post-It Web Application is a social media platform inspired by sites like Twitter and Reddit, where users write posts and vote on each other's. It began as a team project for the Web App Development course at Ontario Tech University, built on the MEVN stack (MongoDB, Express, Vue, Node).
+
+## Security audit and v2 fixes
+
+I went back to this project years later and reviewed it the way I'd review a client's app. Here's what I found and fixed:
+
+| Finding (v1) | Risk | Fix (v2) | Test |
+| --- | --- | --- | --- |
+| `DELETE /posts/:id` and voting had no auth check | Anyone could delete any post (broken access control / IDOR) | Session-based `requireAuth`, plus an ownership check on delete | `users cannot delete other people's posts` |
+| `POST /posts` trusted `userid` and `author` from the request body | Post as any other user | Owner and author taken from the server session only | `posts are owned by the session user` |
+| `GET /users` returned full user documents | Exposed every user's **bcrypt hash and email** | Public fields only; owners see their own email | `user listings never expose password hashes or emails` |
+| Session secret hardcoded in source, cookies not HttpOnly | Session forgery if the repo is public; cookies readable by scripts | `SESSION_SECRET` from the environment (required in production), HttpOnly + SameSite + Secure in production | `session cookie is HttpOnly` |
+| Login said "not registered" vs "password incorrect" | Account enumeration | One generic error; session ID regenerated on login | same test |
+| Unlimited votes per user; the vote endpoint never responded | Vote stuffing; hung requests | One vote per user per post (switchable); proper responses | `one vote per user` |
+| No rate limiting, no security headers, permissive CORS | Credential stuffing, clickjacking, XSS blast radius | `express-rate-limit` on login/register, Helmet with a strict CSP, CORS removed (same origin) | `security headers are set` |
+| jQuery `latest` and a personal Font Awesome kit loaded from CDNs | Unpinned third-party scripts | jQuery removed (unused); Font Awesome and Bulma bundled from npm | CSP blocks any stray script |
+| 23 npm advisories in server deps (2 critical) | Known CVEs in Express and Mongoose | Unused packages removed, rest upgraded: **0 advisories** | `npm audit` in CI |
+
+All ten tests live in [`server/test/api.test.js`](server/test/api.test.js) and run against a real MongoDB in CI on every push.
 
 ## Table of Contents
 - [About Post-It](#about-post-it)
@@ -24,36 +44,33 @@ Post-It is designed to provide users with a platform for free speech and sharing
 - **Front-end**: Vue.js
 - **Back-end**: Node.js, Express
 - **Database**: MongoDB
-- **Node Version**: 16.1.0
+- **Node Version**: 18+ (tested on 22)
 
 ## Installation
 
-### Prerequisites
-- Node.js (version 16.1.0)
-- npm
+### Quick start with Docker (recommended)
+```bash
+git clone https://github.com/Kaathihan/Web-App-Development.git
+cd Web-App-Development
+echo "SESSION_SECRET=$(openssl rand -hex 32)" > .env
+docker compose up --build
+```
+Open `http://localhost:3000`. MongoDB runs in its own container with a persistent volume.
 
-### Steps
-1. **Clone the repository:**
-   ```bash
-   git clone https://github.com/Kaathihan/Web-App-Development.git
-   cd Web-App-Development
-   ```
-2. **Install dependencies for both halves:**
-   ```bash
-   (cd client && npm install)
-   (cd server && npm install)
-   ```
-3. **Point the server at your own MongoDB.** Copy the template and fill in a connection string (a free MongoDB Atlas cluster or a local `mongod` works):
-   ```bash
-   cp server/.env.example server/.env
-   ```
-   `server/.env` is git-ignored. Never commit it.
-4. **Build the client and start the server:**
-   ```bash
-   cd server
-   npm run deploy
-   ```
-5. **Open** `http://localhost:3000/`.
+### Without Docker
+Prerequisites: Node.js 18+ and a MongoDB (local `mongod` or a free Atlas cluster).
+```bash
+(cd client && npm ci && npm run build)
+cd server && npm ci
+cp .env.example .env        # set MONGO_URI and SESSION_SECRET
+npm start                   # http://localhost:3000
+```
+
+### Run the security tests
+```bash
+cd server
+MONGO_URI=mongodb://localhost:27017/postit-test npm test
+```
 
 ### Usage
 Sign up for an account on the landing page, then create and browse posts. (The `test@test.com` demo account existed only on the original course database.)
@@ -62,11 +79,12 @@ Sign up for an account on the landing page, then create and browse posts. (The `
 Watch the demo video to see the application in action: [Demo Video](https://www.youtube.com/watch?v=WcF2pAM4968)
 
 ### Deployment
-The application is deployed on DigitalOcean, utilizing Droplets for cloud-based infrastructure.
+The original course version ran on a DigitalOcean Droplet. v2 ships as a Docker image (`docker compose up`); put it behind a TLS-terminating reverse proxy and set `NODE_ENV=production` so cookies are marked Secure.
 
 ### Project Structure
 ```
 Web-App-Development/
+├── Dockerfile / docker-compose.yml
 ├── client/            Vue 3 front end (Vue Router, Vuex, ApexCharts, D3)
 │   └── src/
 │       ├── apis/
@@ -79,6 +97,7 @@ Web-App-Development/
     ├── controllers/
     ├── database/      Mongoose connection (reads URI_KEY)
     ├── model/
+    ├── test/          Security regression tests (node:test + supertest)
     ├── .env.example
     └── server.js
 ```

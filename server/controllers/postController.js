@@ -1,75 +1,74 @@
 const asyncHandler = require('express-async-handler');
-
+const mongoose = require('mongoose');
 const Posts = require('../model/posts.js');
 const Users = require('../model/users.js');
 
-// @desc    Get goals
-// @route   GET /api/goals
-// @access  Private
+// Vote lists stay on the server; clients only see the totals
+const HIDDEN = '-upvoters -downvoters';
+
 const getPosts = asyncHandler(async (req, res) => {
-  const posts = await Posts.find();
-  res.status(200).json(posts);
+  res.status(200).json(await Posts.find({}, HIDDEN));
 });
 
 const getPostsByUser = asyncHandler(async (req, res) => {
-  const posts = await Posts.find({"userid": req.params.id});
-  res.status(200).json(posts);
+  res.status(200).json(await Posts.find({ userid: req.params.id }, HIDDEN));
+});
+
+const createPost = asyncHandler(async (req, res) => {
+  const { title, body } = req.body;
+  if (typeof title !== 'string' || !title.trim() || title.length > 150) {
+    return res.status(400).json({ error: 'Title must be 1 to 150 characters' });
+  }
+  if (typeof body !== 'string' || !body.trim() || body.length > 5000) {
+    return res.status(400).json({ error: 'Post must be 1 to 5000 characters' });
+  }
+  // Author and owner come from the session, never from the request body
+  const post = await Posts.create({
+    title: title.trim(),
+    body: body.trim(),
+    datePosted: new Date().toISOString(),
+    upvotes: 0,
+    downvotes: 0,
+    author: req.user.userName || `${req.user.userFirstName} ${req.user.userLastName}`,
+    userid: req.user.userId,
+  });
+  await Users.updateOne({ _id: req.user.userId }, { $push: { posts: post._id } });
+  res.status(201).json(await Posts.findById(post._id, HIDDEN));
 });
 
 const deletePost = asyncHandler(async (req, res) => {
-  const findPost = await Posts.findOne({"_id": req.params.id});
-  Users.findOne({"_id": findPost.userid}, (err, user) => {
-    let index = user.posts.indexOf(req.params.id);
-    user.posts.splice(index, 1);
-    user.save();
-  });
-  const posts = await Posts.deleteOne({"_id": req.params.id});
-  res.status(200).json(posts);
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid post id' });
+  const post = await Posts.findById(req.params.id);
+  if (!post) return res.status(404).json({ error: 'Post not found' });
+  if (String(post.userid) !== String(req.user.userId)) {
+    return res.status(403).json({ error: 'You can only delete your own posts' });
+  }
+  await Posts.deleteOne({ _id: post._id });
+  await Users.updateOne({ _id: post.userid }, { $pull: { posts: post._id } });
+  res.status(200).json({ deletedCount: 1 });
 });
 
+// One vote per user per post; voting the other way switches the vote
 const updatePost = asyncHandler(async (req, res) => {
-  const Post = Posts.findOne({"_id": req.params.id}, (err, post) => {
-    if (req.body.type === 'upVote') {
-      post.upvotes = post.upvotes + 1;
-    } else if (req.body.type === 'downVote') {
-      post.downvotes = post.downvotes + 1;
-    }
-    post.save();
-  });
+  if (!mongoose.isValidObjectId(req.params.id)) return res.status(400).json({ error: 'Invalid post id' });
+  const { type } = req.body;
+  if (type !== 'upVote' && type !== 'downVote') return res.status(400).json({ error: 'type must be upVote or downVote' });
+  const post = await Posts.findById(req.params.id);
+  if (!post) return res.status(404).json({ error: 'Post not found' });
+
+  const me = String(req.user.userId);
+  const up = post.upvoters.map(String);
+  const down = post.downvoters.map(String);
+  if ((type === 'upVote' && up.includes(me)) || (type === 'downVote' && down.includes(me))) {
+    return res.status(409).json({ error: 'You already voted on this post' });
+  }
+  post.upvoters = up.filter((id) => id !== me);
+  post.downvoters = down.filter((id) => id !== me);
+  (type === 'upVote' ? post.upvoters : post.downvoters).push(me);
+  post.upvotes = post.upvoters.length;
+  post.downvotes = post.downvoters.length;
+  await post.save();
+  res.status(200).json({ _id: post._id, upvotes: post.upvotes, downvotes: post.downvotes });
 });
 
-
-// @desc    Set goal
-// @route   POST /api/goals
-// @access  Private
-const createPost = asyncHandler(async (req, res) => {
-/*   if (!req.body.text) {
-    res.status(400)
-    throw new Error('Please add a text field')
-  } */
-
-  const post = await Posts.create({
-    title: req.body.title,
-    body: req.body.body,
-    datePosted: req.body.datePosted,
-    upvotes: req.body.upvotes,
-    downvotes: req.body.downvotes,
-    author: req.body.author,
-    userid: req.body.userid
-  });
-
-  Users.findOne({"_id": req.body.userid}, (err, user) => {
-    user.posts.push(post._id);
-    user.save();
-  });
-
-  res.status(200).json(post);
-})
-
-module.exports = {
-  getPosts,
-  createPost,
-  getPostsByUser,
-  deletePost,
-  updatePost
-}
+module.exports = { getPosts, createPost, getPostsByUser, deletePost, updatePost };
