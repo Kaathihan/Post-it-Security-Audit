@@ -36,35 +36,27 @@ Post-It is designed to provide users with a platform for free speech and sharing
 1. **Clone the repository:**
    ```bash
    git clone https://github.com/Kaathihan/Web-App-Development.git
-2. **Navigate to the client directory:**
+   cd Web-App-Development
    ```
-   cd Web-App-Development/client
+2. **Install dependencies for both halves:**
+   ```bash
+   (cd client && npm install)
+   (cd server && npm install)
    ```
-3. **Install client dependencies:**
+3. **Point the server at your own MongoDB.** Copy the template and fill in a connection string (a free MongoDB Atlas cluster or a local `mongod` works):
+   ```bash
+   cp server/.env.example server/.env
    ```
-   npm install
-   ```
-4. **Navigate to the server directory:**
-   ```
-   cd ../server
-   ```
-5. **Install server dependencies:**
-   ```
-   npm install
-   ```
-6. **Run the application:**
-   ```
+   `server/.env` is git-ignored. Never commit it.
+4. **Build the client and start the server:**
+   ```bash
+   cd server
    npm run deploy
    ```
-7. **Access the application at:**
-   ```
-   http://localhost:3000/
-   ```
-   
+5. **Open** `http://localhost:3000/`.
+
 ### Usage
-- Login Credentials for Demo:
-   - Email: test@test.com
-   - Password: test1234
+Sign up for an account on the landing page, then create and browse posts. (The `test@test.com` demo account existed only on the original course database.)
 
 ### Demo
 Watch the demo video to see the application in action: [Demo Video](https://www.youtube.com/watch?v=WcF2pAM4968)
@@ -72,23 +64,24 @@ Watch the demo video to see the application in action: [Demo Video](https://www.
 ### Deployment
 The application is deployed on DigitalOcean, utilizing Droplets for cloud-based infrastructure.
 
-### Project Structure 
-  ```
-  /Web-App-Development
-    /client
-      /src
-        /components
-        /views
-        /assets
-    /server
-      /models
-      /routes
-      /controllers
-    .env
-    README.md
-  ```
-- /client: Contains the front-end Vue.js application.
-- /server: Houses the back-end Node.js application.
+### Project Structure
+```
+Web-App-Development/
+├── client/            Vue 3 front end (Vue Router, Vuex, ApexCharts, D3)
+│   └── src/
+│       ├── apis/
+│       ├── components/
+│       ├── router/
+│       ├── store/
+│       └── views/
+└── server/            Express API + static host for client/dist
+    ├── auth/          Passport local strategy
+    ├── controllers/
+    ├── database/      Mongoose connection (reads URI_KEY)
+    ├── model/
+    ├── .env.example
+    └── server.js
+```
 
 ### Technologies Used
 - Front-end: Vue.js
@@ -104,9 +97,10 @@ The application is deployed on DigitalOcean, utilizing Droplets for cloud-based 
 - Sukhpreet Bansal
 
 ### Contributing
-   1. Contributions are welcome! Please follow these steps:
-   2. Fork the repository.
-   3. Create a new branch: git checkout -b feature/YourFeature
-   4. Commit your changes: git commit -m 'Add some feature'
-   5. Push to the branch: git push origin feature/YourFeature
-   6. Open a pull request.
+Contributions are welcome:
+
+1. Fork the repository.
+2. Create a branch: `git checkout -b feature/YourFeature`
+3. Commit your changes: `git commit -m "Add some feature"`
+4. Push the branch: `git push origin feature/YourFeature`
+5. Open a pull request.
