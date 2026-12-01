@@ -36,7 +36,7 @@
     "passport-local": "^1.0.0"
   },
   "devDependencies": {
-    "concurrently": "^7.1.0",
+    "concurrently": "^10.0.7",
     "mongodb-memory-server": "^9.5.0",
     "nodemon": "^2.0.15",
     "supertest": "^7.3.2"
