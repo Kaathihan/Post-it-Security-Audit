@@ -28,6 +28,7 @@ async function login(u) {
 before(async () => {
   if (skip) return;
   process.env.SESSION_SECRET = 'x'.repeat(40);
+  process.env.API_RATE_LIMIT = '150';   // small budget so the limiter test stays fast
   await require('../database/database')(MONGO_URI);
   await mongoose.connection.db.dropDatabase();
   ({ buildApp: app } = require('../app'));
@@ -155,4 +156,18 @@ test('NoSQL operator injection in login is neutralised', { skip }, async () => {
 test('sessions are stored server-side in MongoDB, not process memory', { skip }, async () => {
   const count = await mongoose.connection.db.collection('sessions').countDocuments();
   assert.ok(count >= 2, `expected persisted sessions, found ${count}`);
+});
+
+test('email validation runs in linear time (no ReDoS)', { skip }, async () => {
+  const started = Date.now();
+  const res = await request(app).post('/users').send({ ...alice, email: 'a'.repeat(60) + '!'.repeat(1), password: 'long-enough-pass' });
+  assert.equal(res.status, 400);
+  assert.ok(Date.now() - started < 1000, 'validation should be near-instant');
+});
+
+test('the general API budget throttles a single client (DoS protection)', { skip }, async () => {
+  const agent = request.agent(app);
+  let status = 200;
+  for (let i = 0; i < 200 && status === 200; i++) status = (await agent.get('/posts')).status;
+  assert.equal(status, 429);
 });

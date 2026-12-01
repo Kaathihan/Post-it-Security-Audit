@@ -14,12 +14,13 @@ Only the latest commit on `main` (v2, the security-hardened version) is supporte
 
 | Asset | Threat | Control |
 | --- | --- | --- |
-| User accounts | Credential stuffing / brute force | 20 attempts per 15 min per IP on login and register; bcrypt (work factor 12); generic login errors |
+| User accounts | Credential stuffing / brute force | 20 attempts per 15 min per IP on login and register (plus a 600-request general API budget); bcrypt (work factor 12); generic login errors |
 | Sessions | Hijacking, fixation, forgery | Random 32+ char `SESSION_SECRET` (required in production); `HttpOnly`, `SameSite=Lax`, `Secure` in production; session ID regenerated on login; server-side store in MongoDB with 7-day TTL |
 | Posts | Broken access control (IDOR), spoofing | Every write requires a session; delete checks ownership; author and owner come from the session, never the request body |
 | User data | Excessive data exposure | Public fields only; password hashes never leave the server; email visible only to its owner |
 | Requests | CSRF | `SameSite=Lax` cookies **plus** an `Origin` / `Sec-Fetch-Site` check on every state-changing request |
 | Database | NoSQL operator injection | Type checks on all inputs; Mongoose `sanitizeFilter` turns `$ne`/`$gt`... in filters into literals |
+| Availability | ReDoS, request floods | Linear-time validators with length caps (the old email regex was exponential); per-IP rate limits on every API route |
 | Browser | XSS, clickjacking | Vue escapes output (no `v-html`); Helmet with a strict CSP (`script-src 'self'`), `frame-ancestors`, `nosniff`; no third-party scripts |
 | Infrastructure | Lateral movement, data theft | Non-root container, read-only filesystem, all capabilities dropped, `no-new-privileges`; MongoDB auth on, no published port, app uses a `readWrite` user scoped to its own database |
 | Supply chain | Vulnerable or tampered packages | `npm audit` gates CI for server and browser bundles; base images pinned by digest; Actions pinned by commit SHA; Dependabot keeps all of them current |
@@ -27,7 +28,7 @@ Only the latest commit on `main` (v2, the security-hardened version) is supporte
 
 ## Tests
 
-`server/test/api.test.js` has 13 security regression tests (IDOR, data exposure, cookie flags, CSRF, NoSQL injection, rate limiting, session store...). They run against a real MongoDB in CI on every push, along with CodeQL (`security-extended`), the dependency audits, and a smoke test of the hardened Docker Compose stack.
+`server/test/api.test.js` has 15 security regression tests (IDOR, data exposure, cookie flags, CSRF, NoSQL injection, ReDoS, rate limiting, session store...). They run against a real MongoDB in CI on every push, along with CodeQL (`security-extended`), the dependency audits, and a smoke test of the hardened Docker Compose stack.
 
 ## Deployment notes
 

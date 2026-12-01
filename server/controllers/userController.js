@@ -5,8 +5,7 @@ const cookie = require('cookie');
 const Users = require('../model/users.js');
 const { securityEvent } = require('../auth/securityLog');
 
-const NAME = /^[A-Za-z][A-Za-z' -]{0,49}$/;
-const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[A-Za-z]{2,}$/;
+const { isName, isEmail } = require('../validation');
 
 // Public fields only: never send password hashes or emails to other users
 const PUBLIC_FIELDS = 'firstName lastName userName posts followers';
@@ -26,9 +25,9 @@ const getUserById = asyncHandler(async (req, res) => {
 
 const createUser = asyncHandler(async (req, res) => {
   const { firstName, lastName, userName, dateOfBirth, email, password } = req.body;
-  if (typeof firstName !== 'string' || !NAME.test(firstName)) return res.status(400).json({ error: 'Invalid First Name' });
-  if (typeof lastName !== 'string' || !NAME.test(lastName)) return res.status(400).json({ error: 'Invalid Last Name' });
-  if (typeof email !== 'string' || !EMAIL.test(email)) return res.status(400).json({ error: 'Invalid email' });
+  if (!isName(firstName)) return res.status(400).json({ error: 'Invalid First Name' });
+  if (!isName(lastName)) return res.status(400).json({ error: 'Invalid Last Name' });
+  if (!isEmail(email)) return res.status(400).json({ error: 'Invalid email' });
   if (typeof password !== 'string' || password.length < 8 || password.length > 128) {
     return res.status(400).json({ error: 'Password must be 8 to 128 characters' });
   }

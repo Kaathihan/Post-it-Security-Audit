@@ -75,6 +75,19 @@ function buildApp({ sessionStore = defaultSessionStore() } = {}) {
     },
   });
 
+  // General budget for every API route, on top of the stricter login/register
+  // limiter: each request hits MongoDB, so unthrottled clients could exhaust it.
+  const apiLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    limit: Number(process.env.API_RATE_LIMIT) || 600,
+    standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: (req, res, next, options) => {
+      securityEvent(req, 'rate_limited', { scope: 'api' });
+      res.status(options.statusCode).json({ error: 'Too many requests. Slow down.' });
+    },
+  });
+  app.use(['/users', '/posts', '/login', '/logout', '/profile'], apiLimiter);
+
   app.get('/users', getUsers);
   app.get('/users/:id', getUserById);
   app.post('/users', authLimiter, createUser);

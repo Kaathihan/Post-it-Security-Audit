@@ -2,32 +2,33 @@ const mongoose = require('mongoose');
 const { ServerApiVersion, ObjectId, Promise } = require('mongodb');
 const Schema = mongoose.Schema;
 const bcrypt = require("bcryptjs");
+const { isName, isEmail } = require('../validation');
 
 //user Schema that contains username and passwords
 const userSchema = Schema({
     firstName: {
         required: true,
         type: String,
-        match: [/^[A-z]+$/, 'Please provide a valid first name.']
+        validate: { validator: isName, message: 'Please provide a valid first name.' }
     },
     lastName: {
-        rquired: true,
+        required: true,
         type: String,
-        match: [/^[A-z]+$/, 'Please provide a valid last name.']
+        validate: { validator: isName, message: 'Please provide a valid last name.' }
     },
     dateOfBirth: {
-        rquired: true,
+        required: false,
         type: String
     },
     userName: {
-        rquired: true,
+        required: false,
         type: String
     },
     email: {
         required: true,
         type: String,
         unique: true,
-        match: [/^\w+([\.-]?\w+)*@\w+([\.-]?\w+)*(\.\w{2,3})+$/, 'Please provide a valid email address.']
+        validate: { validator: isEmail, message: 'Please provide a valid email address.' }
     },
     password: {
         required: true,
