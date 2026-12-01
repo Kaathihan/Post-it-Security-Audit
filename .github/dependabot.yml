@@ -1,5 +1,7 @@
 # Dependabot version updates. Security updates are enabled separately in
-# Settings -> Advanced Security and open PRs as soon as an advisory lands.
+# Settings -> Advanced Security and open PRs as soon as an advisory lands,
+# including major versions. Routine major upgrades are skipped here on purpose:
+# they are planned work (breaking changes), not something to merge on autopilot.
 version: 2
 updates:
   - package-ecosystem: "npm"
@@ -13,6 +15,9 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "deps"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "npm"
     directory: "/client"
     schedule:
@@ -24,6 +29,13 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "deps"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # vue3-apexcharts 1.8+ needs apexcharts 4+ (a breaking major). Upgrade the
+      # two together as planned work, not as a "minor" bump.
+      - dependency-name: "vue3-apexcharts"
+        versions: [">=1.8.0"]
   - package-ecosystem: "docker"
     directory: "/"
     schedule:
@@ -35,6 +47,9 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "deps"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "docker-compose"
     directory: "/"
     schedule:
@@ -42,6 +57,9 @@ updates:
       day: "monday"
     commit-message:
       prefix: "deps"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
@@ -53,3 +71,6 @@ updates:
         update-types: ["minor", "patch"]
     commit-message:
       prefix: "deps"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
