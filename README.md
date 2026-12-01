@@ -21,9 +21,9 @@ I went back to this project years later and reviewed it the way I'd review a cli
 | Unlimited votes per user; the vote endpoint never responded | Vote stuffing; hung requests | One vote per user per post (switchable); proper responses | `one vote per user` |
 | No rate limiting, no security headers, permissive CORS | Credential stuffing, clickjacking, XSS blast radius | `express-rate-limit` on login/register, Helmet with a strict CSP, CORS removed (same origin) | `security headers are set` |
 | jQuery `latest` and a personal Font Awesome kit loaded from CDNs | Unpinned third-party scripts | jQuery removed (unused); Font Awesome and Bulma bundled from npm | CSP blocks any stray script |
-| 23 npm advisories in server deps (2 critical) | Known CVEs in Express and Mongoose | Unused packages removed, rest upgraded: **0 advisories** | `npm audit` in CI |
+| 23 npm advisories in server deps (2 critical); axios 0.26 and an unmaintained Vue CLI toolchain in the client | Known CVEs in Express, Mongoose, axios and webpack | Unused packages removed, rest upgraded, client moved to Vite: **0 advisories** across server and client | `npm audit` in CI |
 
-All ten tests live in [`server/test/api.test.js`](server/test/api.test.js) and run against a real MongoDB in CI on every push.
+All the security tests (15 now) live in [`server/test/api.test.js`](server/test/api.test.js) and run against a real MongoDB in CI on every push.
 
 ## Table of Contents
 - [About Post-It](#about-post-it)
@@ -85,7 +85,7 @@ The original course version ran on a DigitalOcean Droplet. v2 ships as a Docker 
 ```
 Web-App-Development/
 ├── Dockerfile / docker-compose.yml
-├── client/            Vue 3 front end (Vue Router, Vuex, ApexCharts, D3)
+├── client/            Vue 3 front end built with Vite (Vue Router, Vuex, ApexCharts, D3)
 │   └── src/
 │       ├── apis/
 │       ├── components/

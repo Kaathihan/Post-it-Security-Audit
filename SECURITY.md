@@ -23,7 +23,7 @@ Only the latest commit on `main` (v2, the security-hardened version) is supporte
 | Availability | ReDoS, request floods | Linear-time validators with length caps (the old email regex was exponential); per-IP rate limits on every API route |
 | Browser | XSS, clickjacking | Vue escapes output (no `v-html`); Helmet with a strict CSP (`script-src 'self'`), `frame-ancestors`, `nosniff`; no third-party scripts |
 | Infrastructure | Lateral movement, data theft | Non-root container, read-only filesystem, all capabilities dropped, `no-new-privileges`; MongoDB auth on, no published port, app uses a `readWrite` user scoped to its own database |
-| Supply chain | Vulnerable or tampered packages | `npm audit` gates CI for server and browser bundles; base images pinned by digest; Actions pinned by commit SHA; Dependabot keeps all of them current |
+| Supply chain | Vulnerable or tampered packages | Client build moved from the unmaintained Vue CLI/webpack 4 toolchain to Vite (19 tooling advisories gone, 900+ fewer packages); `npm audit` gates CI for the server and the whole client tree; base images pinned by digest; Actions pinned by commit SHA; Dependabot keeps all of them current |
 | Detection | Attacks going unnoticed | Structured `type: security` log events for failed logins, rate limiting, blocked cross-site requests and forbidden access |
 
 ## Tests
