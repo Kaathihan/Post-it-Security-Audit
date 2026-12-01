@@ -3,11 +3,15 @@ const path = require('path');
 const session = require('express-session');
 const passport = require('passport');
 const helmet = require('helmet');
+const mongoose = require('mongoose');
+const MongoStore = require('connect-mongo');
 const rateLimit = require('express-rate-limit');
 
 const { getUsers, getUserById, createUser, loginUser, logoutUser } = require('./controllers/userController');
 const { getPosts, createPost, getPostsByUser, deletePost, updatePost } = require('./controllers/postController');
 const { requireAuth, requireSelf } = require('./auth/guards');
+const { sameOrigin } = require('./auth/sameOrigin');
+const { securityEvent } = require('./auth/securityLog');
 
 const isProd = process.env.NODE_ENV === 'production';
 
@@ -19,7 +23,19 @@ function sessionSecret() {
   return require('crypto').randomBytes(32).toString('hex');
 }
 
-function buildApp({ sessionStore } = {}) {
+// Sessions live in MongoDB so they survive restarts and don't grow server
+// memory without bound (express-session's default MemoryStore does both).
+function defaultSessionStore() {
+  if (mongoose.connection.readyState !== 1) return undefined; // e.g. client-only smoke runs
+  return MongoStore.create({
+    client: mongoose.connection.getClient(),
+    collectionName: 'sessions',
+    ttl: 60 * 60 * 24 * 7,  // match the cookie lifetime
+    touchAfter: 60 * 60,     // rewrite unchanged sessions at most hourly
+  });
+}
+
+function buildApp({ sessionStore = defaultSessionStore() } = {}) {
   const app = express();
   if (isProd) app.set('trust proxy', 1); // so secure cookies work behind a TLS-terminating proxy
 
@@ -49,7 +65,15 @@ function buildApp({ sessionStore } = {}) {
   app.use(passport.session());
   require('./auth/passport-auth')(passport);
 
-  const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+  app.use(sameOrigin);
+
+  const authLimiter = rateLimit({
+    windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false,
+    handler: (req, res, next, options) => {
+      securityEvent(req, 'rate_limited');
+      res.status(options.statusCode).json({ error: 'Too many attempts. Try again later.' });
+    },
+  });
 
   app.get('/users', getUsers);
   app.get('/users/:id', getUserById);

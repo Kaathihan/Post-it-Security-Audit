@@ -7,6 +7,9 @@ const connectDB = async (uri = process.env.MONGO_URI || process.env.URI_KEY) => 
     process.exit(1);
   }
   mongoose.set('strictQuery', true);
+  // Strip query operators ($ne, $gt, $where...) from filter values that came
+  // from user input, so {"email": {"$ne": null}} can't match every user.
+  mongoose.set('sanitizeFilter', true);
   const conn = await mongoose.connect(uri);
   console.log(`MongoDB connected: ${conn.connection.host}`);
   return conn;

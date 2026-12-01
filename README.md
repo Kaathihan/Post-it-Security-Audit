@@ -52,10 +52,10 @@ Post-It is designed to provide users with a platform for free speech and sharing
 ```bash
 git clone https://github.com/Kaathihan/Web-App-Development.git
 cd Web-App-Development
-echo "SESSION_SECRET=$(openssl rand -hex 32)" > .env
+./scripts/make-env.sh        # random secrets into .env (mode 600)
 docker compose up --build
 ```
-Open `http://localhost:3000`. MongoDB runs in its own container with a persistent volume.
+Open `http://localhost:3000`. MongoDB runs in its own container with authentication on, no published port, and a persistent volume; the app connects as a `readWrite` user scoped to its own database.
 
 ### Without Docker
 Prerequisites: Node.js 18+ and a MongoDB (local `mongod` or a free Atlas cluster).
@@ -123,3 +123,7 @@ Contributions are welcome:
 3. Commit your changes: `git commit -m "Add some feature"`
 4. Push the branch: `git push origin feature/YourFeature`
 5. Open a pull request.
+
+## Security
+
+How this project is secured, its known limits, and how to report a vulnerability privately: [SECURITY.md](SECURITY.md).

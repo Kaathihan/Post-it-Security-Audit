@@ -2,6 +2,7 @@ const asyncHandler = require('express-async-handler');
 const mongoose = require('mongoose');
 const Posts = require('../model/posts.js');
 const Users = require('../model/users.js');
+const { securityEvent } = require('../auth/securityLog');
 
 // Vote lists stay on the server; clients only see the totals
 const HIDDEN = '-upvoters -downvoters';
@@ -41,6 +42,7 @@ const deletePost = asyncHandler(async (req, res) => {
   const post = await Posts.findById(req.params.id);
   if (!post) return res.status(404).json({ error: 'Post not found' });
   if (String(post.userid) !== String(req.user.userId)) {
+    securityEvent(req, 'forbidden_delete_attempt', { postId: String(post._id) });
     return res.status(403).json({ error: 'You can only delete your own posts' });
   }
   await Posts.deleteOne({ _id: post._id });

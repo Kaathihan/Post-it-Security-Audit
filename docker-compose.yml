@@ -1,11 +1,21 @@
-# One-command local stack:  cp .env.example .env  &&  docker compose up --build
+# One-command local stack:  ./scripts/make-env.sh  &&  docker compose up --build
 # Then open http://localhost:3000
 services:
   mongo:
-    image: mongo:7
+    # No "ports:" on purpose: MongoDB is only reachable from the app container
+    # over the private compose network, never from the host or the internet.
+    security_opt:
+      - no-new-privileges:true
+    networks: [backend]
+    image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
     restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_ROOT_PASSWORD:?Set MONGO_ROOT_PASSWORD in .env}
+      MONGO_APP_PASSWORD: ${MONGO_APP_PASSWORD:?Set MONGO_APP_PASSWORD in .env}
     volumes:
       - mongo-data:/data/db
+      - ./docker/mongo-init.js:/docker-entrypoint-initdb.d/01-app-user.js:ro
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
       interval: 5s
@@ -18,13 +28,26 @@ services:
       mongo:
         condition: service_healthy
     environment:
-      MONGO_URI: mongodb://mongo:27017/postit
+      # App connects as the least-privileged "postit" user, not root
+      MONGO_URI: mongodb://postit:${MONGO_APP_PASSWORD}@mongo:27017/postit?authSource=postit
       SESSION_SECRET: ${SESSION_SECRET:?Set SESSION_SECRET in .env (32+ characters)}
       # Local compose serves plain HTTP, so don't mark cookies Secure here.
       # Behind a TLS proxy in real deployments, set NODE_ENV=production.
       NODE_ENV: development
     ports:
-      - "3000:3000"
+      - "127.0.0.1:3000:3000"   # local only; put a TLS reverse proxy in front for real use
+    networks: [backend]
+    # Container hardening: immutable filesystem, no Linux capabilities, no setuid escalation
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
 
 volumes:
   mongo-data:
+
+networks:
+  backend:
+    driver: bridge

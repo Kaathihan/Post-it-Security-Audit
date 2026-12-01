@@ -52,7 +52,7 @@ userSchema.pre("save", async function (next) {
     return next();
   }
   try {
-    const salt = await bcrypt.genSalt(10);
+    const salt = await bcrypt.genSalt(12); // work factor 12: ~250 ms per hash, slows offline cracking
     const hash = await bcrypt.hash(this.password, salt);
     this.password = hash;
     next();

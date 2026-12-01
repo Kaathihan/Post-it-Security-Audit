@@ -28,7 +28,7 @@ async function login(u) {
 before(async () => {
   if (skip) return;
   process.env.SESSION_SECRET = 'x'.repeat(40);
-  await mongoose.connect(MONGO_URI);
+  await require('../database/database')(MONGO_URI);
   await mongoose.connection.db.dropDatabase();
   ({ buildApp: app } = require('../app'));
   app = app();
@@ -127,4 +127,25 @@ test('logout ends the session', { skip }, async () => {
   assert.equal((await agent.post('/posts').send({ title: 'a', body: 'b' })).status, 201);
   await agent.get('/logout');
   assert.equal((await agent.post('/posts').send({ title: 'a', body: 'b' })).status, 401);
+});
+
+test('cross-site state-changing requests are rejected (CSRF defense in depth)', { skip }, async () => {
+  const evil = await aliceAgent.post('/posts').set('Origin', 'https://evil.example').send({ title: 'csrf', body: 'x' });
+  assert.equal(evil.status, 403);
+  const fetchMeta = await aliceAgent.post('/posts').set('Sec-Fetch-Site', 'cross-site').send({ title: 'csrf', body: 'x' });
+  assert.equal(fetchMeta.status, 403);
+  const sameSite = await aliceAgent.post('/posts').set('Sec-Fetch-Site', 'same-origin').send({ title: 'ok', body: 'x' });
+  assert.equal(sameSite.status, 201);
+});
+
+test('NoSQL operator injection in login is neutralised', { skip }, async () => {
+  const res = await request(app).post('/login').send({ email: { $ne: null }, password: { $ne: null } });
+  assert.equal(res.status, 401);
+  const viaQuery = await mongoose.model('Users').find({ email: { $ne: null } });
+  assert.equal(viaQuery.length, 0, 'sanitizeFilter should turn $ne into a literal match');
+});
+
+test('sessions are stored server-side in MongoDB, not process memory', { skip }, async () => {
+  const count = await mongoose.connection.db.collection('sessions').countDocuments();
+  assert.ok(count >= 2, `expected persisted sessions, found ${count}`);
 });

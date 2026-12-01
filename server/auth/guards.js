@@ -6,8 +6,11 @@ function requireAuth(req, res, next) {
 }
 
 // For routes like /profile/:id that only the account owner may see
+const { securityEvent } = require('./securityLog');
+
 function requireSelf(req, res, next) {
   if (String(req.user.userId) === String(req.params.id)) return next();
+  securityEvent(req, 'forbidden_profile_access', { target: String(req.params.id) });
   return res.status(403).json({ error: 'Not your profile' });
 }
 

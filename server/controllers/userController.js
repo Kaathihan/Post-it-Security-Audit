@@ -3,6 +3,7 @@ const mongoose = require('mongoose');
 const passport = require('passport');
 const cookie = require('cookie');
 const Users = require('../model/users.js');
+const { securityEvent } = require('../auth/securityLog');
 
 const NAME = /^[A-Za-z][A-Za-z' -]{0,49}$/;
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,255}\.[A-Za-z]{2,}$/;
@@ -50,11 +51,15 @@ const loginUser = (req, res, next) => {
   passport.authenticate('local', (err, user) => {
     if (err) return next(err);
     // Same message for unknown email and wrong password, so accounts can't be enumerated
-    if (!user) return res.status(401).json({ error: 'Email or password is incorrect' });
+    if (!user) {
+      securityEvent(req, 'login_failed'); // no email logged: avoids storing personal data in logs
+      return res.status(401).json({ error: 'Email or password is incorrect' });
+    }
     req.session.regenerate((regenErr) => { // new session id on login: no session fixation
       if (regenErr) return next(regenErr);
       req.login(user, (loginErr) => {
         if (loginErr) return next(loginErr);
+        securityEvent(req, 'login_succeeded');
         // Readable hint so the Vue client knows who is logged in; not used for authorization
         res.setHeader('Set-Cookie', cookie.serialize('userid', String(user._id), {
           sameSite: 'lax', path: '/', secure: process.env.NODE_ENV === 'production', maxAge: 60 * 60 * 24 * 7,

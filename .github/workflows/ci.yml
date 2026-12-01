@@ -6,19 +6,28 @@ on:
   pull_request:
   workflow_dispatch:
 
-permissions:
-  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: {}   # deny by default; each job requests only what it needs
 
 jobs:
   api-tests:
+    name: api-tests
+    permissions:
+      contents: read   # check out the code
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     services:
       mongo:
-        image: mongo:7
+        image: mongo:7@sha256:41e8195b2791692695e1dc9bd21cd51d0a3af05fff8ace9304a5c1acf94f1ae1
         ports: ["27017:27017"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
@@ -35,24 +44,39 @@ jobs:
         working-directory: server
 
   client-build:
+    name: client-build
+    permissions:
+      contents: read   # check out the code
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: '22'
           cache: npm
           cache-dependency-path: client/package-lock.json
       - run: npm ci --no-audit --no-fund && npm run build
         working-directory: client
+      - name: Audit dependencies that ship to the browser
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: client
 
   docker:
+    name: docker
+    permissions:
+      contents: read   # check out the code
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Build and smoke-test the compose stack
         run: |
-          echo "SESSION_SECRET=$(openssl rand -hex 32)" > .env
+          ./scripts/make-env.sh
           docker compose up -d --build --wait
           for i in $(seq 1 30); do curl -fsS http://localhost:3000/posts && break; sleep 2; done
           curl -fsS -o /dev/null -w "%{http_code}\n" http://localhost:3000/

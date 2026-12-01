@@ -74,7 +74,6 @@ export default {
           } catch (e) {
             console.log(e);
           }
-          //this.usersPosts = await api.getPostsByUser('625f0ce7a146284f3bdb0209');
         }
     },
     async mounted() {
