@@ -21,7 +21,7 @@
   },
   "homepage": "https://github.com/preet-panchal/Post-it#readme",
   "dependencies": {
-    "bcryptjs": "^2.4.3",
+    "bcryptjs": "^3.0.3",
     "connect-mongo": "^4.6.0",
     "cookie": "^0.7.2",
     "dotenv": "^16.0.0",
