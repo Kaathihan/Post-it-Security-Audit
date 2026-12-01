@@ -141,8 +141,15 @@ test('cross-site state-changing requests are rejected (CSRF defense in depth)', 
 test('NoSQL operator injection in login is neutralised', { skip }, async () => {
   const res = await request(app).post('/login').send({ email: { $ne: null }, password: { $ne: null } });
   assert.equal(res.status, 401);
-  const viaQuery = await mongoose.model('Users').find({ email: { $ne: null } });
-  assert.equal(viaQuery.length, 0, 'sanitizeFilter should turn $ne into a literal match');
+  // With sanitizeFilter the operator becomes a literal value: Mongoose either
+  // refuses to cast it (CastError) or matches nothing. Matching users = injectable.
+  let matched = 0;
+  try {
+    matched = (await mongoose.model('Users').find({ email: { $ne: null } })).length;
+  } catch (err) {
+    assert.equal(err.name, 'CastError', `unexpected error: ${err.message}`);
+  }
+  assert.equal(matched, 0, 'an operator in a filter value must not match every user');
 });
 
 test('sessions are stored server-side in MongoDB, not process memory', { skip }, async () => {
